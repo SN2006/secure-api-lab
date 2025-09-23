@@ -1,4 +1,5 @@
 const express = require('express');
+const crypto = require('crypto');
 
 const app = express();
 const PORT = 3000;
@@ -6,6 +7,23 @@ const PORT = 3000;
 const { users, documents, employees } = require('./data');
 
 // --- MIDDLEWARE ---
+const loggingMiddleware = (req, res, next) => {
+    const transactionId = crypto.randomUUID();
+    const beginTimestamp = new Date().toISOString();
+    const method = req.method;
+    const url = req.url;
+
+    console.log(`[${transactionId}] [${beginTimestamp}] ${method} ${url}`);
+
+    next();
+
+    const endTimestamp = new Date().toISOString();
+    const statusCode = res.statusCode;
+    const statusMessage = res.statusMessage;
+
+    console.log(`[${transactionId}] [${endTimestamp}] Response status ${statusCode}: ${statusMessage}`);
+};
+
 const authMiddleware = (req, res, next) => {
     const login = req.headers['x-login'];
     const password = req.headers['x-password'];
@@ -27,6 +45,9 @@ const adminOnlyMiddleware = (req, res, next) => {
 
     next();
 };
+
+app.use(express.json());
+app.use(loggingMiddleware);
 
 // --- ROUTES FOR RESOURCES  ---
 app.get('/documents', authMiddleware, (req, res) => {
