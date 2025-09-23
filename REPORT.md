@@ -177,3 +177,89 @@ git add .
 git commit -m "feat: Implement basic API endpoints and in-memory data"
 git push origin main
 ```
+
+## Реалізація безпеки (Аутентифікація та Авторизація)
+
+Оновлення **server.js**:
+
+```js
+const express = require('express');
+
+const app = express();
+const PORT = 3000;
+
+const { users, documents, employees } = require('./data');
+
+// --- MIDDLEWARE ---
+const authMiddleware = (req, res, next) => {
+    const login = req.headers['x-login'];
+    const password = req.headers['x-password'];
+
+    const user = users.find(u => u.login === login && u.password === password);
+    if (!user) {
+        return res.status(401).json({ message: 'Authentication failed. Please provide valid credentials in headers X-Login and X-Password.' });
+    }
+
+    req.user = user;
+
+    next();
+};
+
+const adminOnlyMiddleware = (req, res, next) => {
+    if (!req.user || req.user.role !== 'admin') {
+        return res.status(403).json({ message: 'Access denied. Admin role required.' });
+    }
+
+    next();
+};
+
+// --- ROUTES FOR RESOURCES  ---
+app.get('/documents', authMiddleware, (req, res) => {
+    res.status(200).json(documents);
+});
+
+app.post('/documents', authMiddleware, (req, res) => {
+    const newDocument = req.body;
+    newDocument.id = Date.now();
+    documents.push(newDocument);
+    res.status(201).json(newDocument);
+});
+
+app.get('/employees', authMiddleware, adminOnlyMiddleware, (req, res) => {
+    res.status(200).json(employees);
+});
+
+app.listen(PORT, () => {
+    console.log(`Server is running on http://localhost:${PORT}`);
+});
+```
+
+Запуск серверу:
+
+```bash
+node server.js
+```
+
+Сценарій 1 (Немає доступу):
+
+![img.png](img/img6.png)
+
+Сценарій 2 (Доступ для user):
+
+![img.png](img/img7.png)
+
+Сценарій 3 (Заборона доступу для **user**):
+
+![img.png](img/img8.png)
+
+Сценарій 4 (Доступ для **admin**):
+
+![img.png](img/img9.png)
+
+Збереження результатів у Git:
+
+```bash
+git add .
+git commit -m "feat: Implement authentication and authorization middleware"
+git push origin main
+```
